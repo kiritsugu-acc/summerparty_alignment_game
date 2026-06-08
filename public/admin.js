@@ -130,24 +130,26 @@ function showErr(el, msg) { el.textContent = msg; el.classList.remove('hidden');
 // ===========================================================================
 // SETUP / SESSION
 // ===========================================================================
-$('groupMode').onchange = () => {
-  const mode = $('groupMode').value;
-  $('groupValueLabel').textContent = mode === 'size' ? 'Target players per group' : 'Number of groups';
-  $('groupValue').value = mode === 'size' ? 4 : 2;
-};
-
 $('createBtn').onclick = () => {
   const data = {
-    groupMode: $('groupMode').value,
-    groupValue: parseInt($('groupValue').value, 10) || 2,
     defaultTime: parseInt($('defaultTime').value, 10) || 10,
     autoAdvance: $('autoAdvance').checked,
   };
   socket.emit('admin:create', data, (res) => {
     if (res && res.error) { $('setupMsg').textContent = res.error; return; }
-    $('setupMsg').textContent = 'Session created!';
+    $('setupMsg').textContent = 'Session created — set up your groups below.';
   });
 };
+
+// ---- group management ----
+$('addGroupBtn').onclick = () => {
+  const name = $('newGroupName').value.trim();
+  socket.emit('admin:addGroup', { name }, (res) => {
+    if (res && res.error) { flash(res.error); return; }
+    $('newGroupName').value = '';
+  });
+};
+$('newGroupName').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('addGroupBtn').click(); });
 
 // ---- controls ----
 function cmd(event, data) {
@@ -166,7 +168,6 @@ $('pauseBtn').onclick = () => cmd('admin:pause');
 $('resumeBtn').onclick = () => cmd('admin:resume');
 $('skipBtn').onclick = () => cmd('admin:skip');
 $('reopenBtn').onclick = () => cmd('admin:reopen');
-$('rebalanceBtn').onclick = () => { if (confirm('Rebalance all players evenly across groups?')) cmd('admin:rebalance'); };
 $('resetBtn').onclick = () => { if (confirm('End this session and clear it?')) cmd('admin:reset'); };
 
 let liveFlash = '';
@@ -208,6 +209,48 @@ function renderSession() {
   $('playUrl').textContent = (lobby.joinUrl || '').replace(/\?.*/, '');
   if (lobby.qrDataUrl) $('qr').src = lobby.qrDataUrl;
 
+  // groups management
+  const active = (lobby.players || []).filter((p) => p.status === 'active');
+  const isLobby = lobby.status === 'lobby';
+  $('groupCount').textContent = lobby.groups.length;
+  $('groupHint').textContent = isLobby
+    ? (lobby.groups.length < 2
+        ? 'Add at least two groups before you can start.'
+        : 'Players choose their own group when they join.')
+    : 'Groups are locked while the game is running.';
+  const gl = $('groupList');
+  gl.innerHTML = '';
+  lobby.groups.forEach((g) => {
+    const members = active.filter((p) => p.groupId === g.id).length;
+    const li = document.createElement('li');
+    li.className = 'group-mgmt-item';
+    li.style.borderLeftColor = g.color;
+    li.innerHTML = `
+      <span class="gdot" style="background:${g.color}"></span>
+      <input class="gname" value="${escapeAttr(g.name)}" maxlength="30" />
+      <span class="gcount muted">${members}/20</span>
+      <button class="icon-btn gdel" title="Delete group" ${isLobby ? '' : 'disabled'}>🗑</button>`;
+    const nameInput = li.querySelector('.gname');
+    const commit = () => {
+      const name = nameInput.value.trim();
+      if (name && name !== g.name)
+        socket.emit('admin:renameGroup', { groupId: g.id, name }, (res) => {
+          if (res && res.error) { flash(res.error); nameInput.value = g.name; }
+        });
+    };
+    nameInput.addEventListener('blur', commit);
+    nameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameInput.blur(); });
+    li.querySelector('.gdel').onclick = () => {
+      if (members > 0) { flash('Move its players to another group first.'); return; }
+      socket.emit('admin:deleteGroup', { groupId: g.id }, (res) => {
+        if (res && res.error) flash(res.error);
+      });
+    };
+    gl.appendChild(li);
+  });
+  $('addGroupBtn').disabled = !isLobby || lobby.groups.length >= 12;
+  $('newGroupName').disabled = !isLobby;
+
   // pending
   const pend = lobby.pending || [];
   $('pendingCard').classList.toggle('hidden', pend.length === 0);
@@ -217,20 +260,21 @@ function renderSession() {
   pend.forEach((p) => {
     const li = document.createElement('li');
     li.className = 'pending-item';
-    const opts = lobby.groups.map((g) => `<option value="${g.id}">${escapeHtml(g.name)}</option>`).join('');
-    li.innerHTML = `<span class="pname">${escapeHtml(p.name)}</span>
+    const opts = lobby.groups
+      .map((g) => `<option value="${g.id}" ${g.id === p.desiredGroupId ? 'selected' : ''}>${escapeHtml(g.name)}</option>`)
+      .join('');
+    li.innerHTML = `<span class="pname">${escapeHtml(p.name)}${p.desiredGroupId ? ' <span class="muted">(prefers a group)</span>' : ''}</span>
       <select>${opts}</select>
       <button class="approve">Admit</button>
       <button class="reject danger">Reject</button>`;
     li.querySelector('.approve').onclick = () =>
-      socket.emit('admin:approve', { token: p.token, groupId: li.querySelector('select').value }, () => {});
+      socket.emit('admin:approve', { token: p.token, groupId: li.querySelector('select').value }, (res) => { if (res && res.error) flash(res.error); });
     li.querySelector('.reject').onclick = () =>
       socket.emit('admin:reject', { token: p.token }, () => {});
     pl.appendChild(li);
   });
 
   // players grouped
-  const active = (lobby.players || []).filter((p) => p.status === 'active');
   $('playerCount').textContent = active.length;
   const cols = $('groupColumns');
   cols.innerHTML = '';
@@ -265,7 +309,8 @@ function toggleControls(status) {
   const showResume = status === 'paused';
   $('pauseBtn').classList.toggle('hidden', showResume);
   $('resumeBtn').classList.toggle('hidden', !showResume);
-  $('startBtn').disabled = status !== 'lobby';
+  const enoughGroups = lobby && lobby.groups && lobby.groups.length >= 2;
+  $('startBtn').disabled = status !== 'lobby' || !enoughGroups;
 }
 
 // ---- init ----

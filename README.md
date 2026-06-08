@@ -1,10 +1,10 @@
 # Aligned
 
 A real-time party game that scores **agreement within a team**, not correctness.
-Players join on their phones, get split into colored groups, and answer
-multiple-choice questions. Each round, a group earns points equal to the size of
-its **largest cluster of identical answers** — so the more aligned your team is,
-the more you score.
+The host defines named groups, players join on their phones and **pick their own
+group**, then everyone answers multiple-choice questions. Each round, a group earns
+points equal to the size of its **largest cluster of identical answers** — so the
+more aligned your team is, the more you score.
 
 Three views, one server:
 
@@ -43,10 +43,14 @@ Admin / Big-screen URLs. For example:
 ```
 
 1. Open the **Admin** URL on your laptop. Build a question bank (a few samples
-   are seeded for you), choose grouping, and click **Create session**.
-2. Open the **Big screen** URL on the projector — it shows the QR code + room code.
-3. Players scan the QR or go to `/play` and enter the room code + a name.
-4. Click **Start game** on Admin. Answer, advance, and watch the animated
+   are seeded for you) and click **Create session**.
+2. Set up your **groups**: the session starts with two editable groups — rename
+   them, add more (up to 12, each holding up to 20 players), or delete empty ones.
+   You need at least two groups to start.
+3. Open the **Big screen** URL on the projector — it shows the QR code + room code.
+4. Players scan the QR or go to `/play`, enter the room code + a name, and **pick
+   their group**. While waiting in the lobby they can change their name or group.
+5. Click **Start game** on Admin. Answer, advance, and watch the animated
    round-by-round results race at the end.
 
 Run the scoring unit tests with:
@@ -110,12 +114,15 @@ PUBLIC_URL=https://your-tunnel.example node server.js
   and auto-rejoins its same group after a lock/reload/Wi-Fi drop. Full session
   state is snapshotted to SQLite at the end of every round; if the server is
   killed mid-game, restarting resumes (paused) from the last completed round.
-- **Group identity.** Color-blind-safe palette + animal names, used consistently
-  on phones, the big screen, and the final chart.
+- **Admin-defined groups, player self-select.** The host creates and names the
+  groups (up to 12, capacity 20 each); players choose their own group on joining
+  and can change name/group while waiting in the lobby. Colors come from a
+  color-blind-safe palette, used consistently on phones, the big screen, and the
+  final chart.
 - **Suspense without spoilers.** Between rounds the big screen shows each group's
   alignment ("4 of 6 agreed!") without revealing which option they chose.
 - **Admin recovery controls.** Pause/resume, skip, re-open a closed question,
-  kick a player, move a player, and rebalance groups. Late joiners after the game
+  kick a player, and move a player between groups. Late joiners after the game
   starts wait in a **join-requests queue** that the host admits (choosing a group).
 - **Most-aligned / most-divided** question stats on the final screen.
 - **Name hygiene.** Length cap, duplicate de-duplication, light profanity mask.
@@ -127,7 +134,7 @@ PUBLIC_URL=https://your-tunnel.example node server.js
 server.js            Express + Socket.IO, game loop, LAN/ngrok startup, resume
 lib/scoring.js       Pure, unit-tested scoring (largest cluster, cumulative, stats)
 lib/db.js            better-sqlite3 schema, question bank, snapshot/resume
-lib/groups.js        Color-blind-safe palette, names, round-robin assignment
+lib/groups.js        Color-blind-safe palette, color assignment, capacity
 lib/net.js           LAN IP detection, ngrok/PUBLIC_URL resolution, room codes
 lib/names.js         Name sanitize / dedupe / profanity filter
 public/              admin, play, present pages (vanilla HTML/CSS/JS)

@@ -29,6 +29,9 @@
           <label>Your name
             <input id="nameInput" autocomplete="off" placeholder="Display name" maxlength="20" />
           </label>
+          <label>Your group
+            <select id="groupSelect"><option value="">Waiting for groups…</option></select>
+          </label>
           <button id="joinBtn">Join game</button>
           <p id="joinError" class="error hidden"></p>
         </div>
@@ -42,6 +45,24 @@
         <h2 id="waitTitle">Waiting…</h2>
         <p id="waitMsg" class="muted"></p>
         <div id="waitAlignment" class="align-chip hidden"></div>
+
+        <!-- Edit name + group (lobby only) -->
+        <div id="editPanel" class="edit-panel hidden">
+          <button id="editToggle" class="secondary edit-toggle">✎ Change name or group</button>
+          <div id="editForm" class="edit-form hidden">
+            <label>Name
+              <input id="editName" autocomplete="off" maxlength="20" />
+            </label>
+            <label>Group
+              <select id="editGroup"></select>
+            </label>
+            <div class="row" style="justify-content:center;">
+              <button id="editSave">Save</button>
+              <button id="editCancel" class="secondary">Cancel</button>
+            </div>
+            <p id="editError" class="error hidden"></p>
+          </div>
+        </div>
       </div>
     </section>
 

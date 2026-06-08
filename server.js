@@ -34,22 +34,17 @@ let interRoundHandle = null;
 function freshSession(code, config) {
   return {
     code,
-    config, // { groupCount, defaultTime, autoAdvance }
+    config, // { defaultTime, autoAdvance }
     status: 'lobby', // lobby | running | paused | ended
     questions: db.listQuestions(),
-    groups: groupsLib.makeGroups(config.groupCount).map((g, i) => ({
-      id: 'g' + i,
-      name: g.name,
-      color: g.color,
-      position: g.position,
-    })),
+    groups: [], // admin-defined; seeded with two defaults at create time
+    groupSeq: 0, // monotonic id source so ids stay stable across deletes/resume
     players: new Map(), // token -> player
     pending: new Map(), // token -> { token, name }
     answers: {}, // roundIndex -> { token -> optionIndex }
     roundScores: [], // roundIndex -> { groupId -> rawScore }
     currentRound: -1,
     roundOpen: false,
-    rrCursor: 0,
     qrDataUrl: null,
     joinUrl: null,
   };
@@ -70,6 +65,7 @@ function serializeSession(s) {
   const pending = [...s.pending.values()].map((p) => ({
     token: p.token,
     name: p.name,
+    desiredGroupId: p.desiredGroupId || null,
   }));
   const answers = {};
   for (const [round, map] of Object.entries(s.answers)) {
@@ -81,6 +77,7 @@ function serializeSession(s) {
     status: s.status,
     questions: s.questions,
     groups: s.groups,
+    groupSeq: s.groupSeq,
     players,
     pending,
     answers,
@@ -101,14 +98,17 @@ function deserializeSession(snap) {
         ? 'paused'
         : snap.status,
     questions: snap.questions,
-    groups: snap.groups,
+    groups: snap.groups || [],
+    groupSeq:
+      typeof snap.groupSeq === 'number'
+        ? snap.groupSeq
+        : (snap.groups || []).length,
     players: new Map(),
     pending: new Map(),
     answers: {},
     roundScores: snap.roundScores || [],
     currentRound: snap.currentRound,
     roundOpen: false,
-    rrCursor: 0,
     qrDataUrl: snap.qrDataUrl || null,
     joinUrl: snap.joinUrl || null,
   };
@@ -123,7 +123,12 @@ function deserializeSession(snap) {
     });
   }
   for (const p of snap.pending || []) {
-    s.pending.set(p.token, { token: p.token, name: p.name, socketId: null });
+    s.pending.set(p.token, {
+      token: p.token,
+      name: p.name,
+      desiredGroupId: p.desiredGroupId || null,
+      socketId: null,
+    });
   }
   for (const [round, obj] of Object.entries(snap.answers || {})) {
     s.answers[round] = new Map(Object.entries(obj).map(([k, v]) => [k, v]));
@@ -150,12 +155,28 @@ function groupSizes() {
   return sizes;
 }
 
-function assignGroupRoundRobin() {
-  return groupsLib.smallestGroup(session.groups, groupSizes());
-}
-
 function groupById(id) {
   return session.groups.find((g) => g.id === id) || null;
+}
+
+function createGroup(name) {
+  const used = session.groups.map((g) => g.color);
+  const g = {
+    id: 'g' + session.groupSeq++,
+    name: String(name || `Group ${session.groups.length + 1}`).slice(0, 30),
+    color: groupsLib.nextColor(used),
+    position: session.groups.length,
+  };
+  session.groups.push(g);
+  return g;
+}
+
+function groupFull(id, excludeToken) {
+  let n = 0;
+  for (const p of activePlayers()) {
+    if (p.groupId === id && p.token !== excludeToken) n++;
+  }
+  return n >= groupsLib.MAX_GROUP_SIZE;
 }
 
 function publicPlayer(p) {
@@ -176,6 +197,7 @@ function lobbyPayload() {
   const pending = [...session.pending.values()].map((p) => ({
     token: p.token,
     name: p.name,
+    desiredGroupId: p.desiredGroupId || null,
   }));
   return {
     code: session.code,
@@ -229,10 +251,36 @@ const ROOM_ALL = 'all';
 const ROOM_ADMIN = 'admins';
 const ROOM_PRESENT = 'presents';
 
+function groupsAvailablePayload() {
+  const sizes = groupSizes();
+  return {
+    code: session.code,
+    status: session.status,
+    groups: session.groups.map((g) => {
+      const count = sizes.get(g.id) || 0;
+      return {
+        id: g.id,
+        name: g.name,
+        color: g.color,
+        count,
+        capacity: groupsLib.MAX_GROUP_SIZE,
+        full: count >= groupsLib.MAX_GROUP_SIZE,
+      };
+    }),
+  };
+}
+
+function emitGroupsAvailable() {
+  if (!session) return;
+  io.to(ROOM_ALL).emit('groups:available', groupsAvailablePayload());
+}
+
 function emitLobby() {
   if (!session) return;
   const payload = lobbyPayload();
   io.to(ROOM_ADMIN).to(ROOM_PRESENT).emit('lobby:update', payload);
+  // players need the live group list (counts/full) for the join + lobby-edit UIs
+  emitGroupsAvailable();
 }
 
 function emitProgress() {
@@ -588,6 +636,9 @@ io.on('connection', (socket) => {
   socket.data.role = 'player';
   socket.join(ROOM_ALL);
 
+  // send the current group list so the join dropdown can populate immediately
+  if (session) socket.emit('groups:available', groupsAvailablePayload());
+
   // auto-reconnect if token already known
   if (token && session && session.players.has(token)) {
     const p = session.players.get(token);
@@ -637,9 +688,11 @@ io.on('connection', (socket) => {
     ];
     const name = names.dedupeName(names.sanitizeName(data.name), existingNames);
     socket.data.token = tok;
+    const groupId = String(data.groupId || '');
 
     if (session.status === 'lobby') {
-      const groupId = assignGroupRoundRobin();
+      if (!groupById(groupId)) return ack({ error: 'Pick a group to join.' });
+      if (groupFull(groupId)) return ack({ error: 'That group is full.' });
       const p = {
         token: tok,
         name,
@@ -653,8 +706,13 @@ io.on('connection', (socket) => {
       sendPlayerState(p);
       emitLobby();
     } else {
-      // game already running -> admin must admit
-      session.pending.set(tok, { token: tok, name, socketId: socket.id });
+      // game already running -> admin must admit (player may suggest a group)
+      session.pending.set(tok, {
+        token: tok,
+        name,
+        desiredGroupId: groupById(groupId) ? groupId : null,
+        socketId: socket.id,
+      });
       ack({ ok: true, token: tok, pending: true });
       socket.emit('player:state', {
         token: tok,
@@ -668,9 +726,40 @@ io.on('connection', (socket) => {
       io.to(ROOM_ADMIN).to(ROOM_PRESENT).emit('join:pending', {
         token: tok,
         name,
+        desiredGroupId: groupById(groupId) ? groupId : null,
       });
       emitLobby();
     }
+  });
+
+  // change nickname and/or group while waiting in the lobby (pre-game only)
+  socket.on('player:update', (data, ack) => {
+    ack = typeof ack === 'function' ? ack : () => {};
+    if (!session) return ack({ error: 'No active game.' });
+    if (session.status !== 'lobby')
+      return ack({ error: 'You can only change this before the game starts.' });
+    const tok = socket.data.token;
+    const p = tok && session.players.get(tok);
+    if (!p || p.status !== 'active') return ack({ error: 'You are not in the game.' });
+
+    if (data.name !== undefined) {
+      const others = [
+        ...[...session.players.values()].filter((x) => x.token !== tok).map((x) => x.name),
+        ...[...session.pending.values()].map((x) => x.name),
+      ];
+      p.name = names.dedupeName(names.sanitizeName(data.name), others);
+    }
+    if (data.groupId !== undefined) {
+      const g = groupById(String(data.groupId));
+      if (!g) return ack({ error: 'Unknown group.' });
+      if (g.id !== p.groupId && groupFull(g.id, tok))
+        return ack({ error: 'That group is full.' });
+      p.groupId = g.id;
+    }
+    sendPlayerState(p);
+    snapshot();
+    emitLobby();
+    ack({ ok: true, name: p.name, groupId: p.groupId });
   });
 
   socket.on('player:answer', (data, ack) => {
@@ -723,28 +812,15 @@ function registerAdminHandlers(socket) {
       const questions = db.listQuestions();
       if (questions.length === 0)
         return ack({ error: 'Add at least one question first.' });
-      let groupCount;
-      if (data.groupMode === 'size') {
-        groupCount = groupsLib.resolveGroupCount({
-          mode: 'size',
-          value: data.groupValue,
-          expectedPlayers: data.expectedPlayers || data.groupValue * 2,
-        });
-      } else {
-        groupCount = groupsLib.resolveGroupCount({
-          mode: 'count',
-          value: data.groupValue || 2,
-        });
-      }
       const config = {
-        groupCount,
-        groupMode: data.groupMode || 'count',
-        groupValue: data.groupValue || 2,
         defaultTime: data.defaultTime || 10,
         autoAdvance: data.autoAdvance !== false,
       };
       clearTimers();
       session = freshSession(net.makeRoomCode(), config);
+      // seed two editable default groups so the lobby is immediately joinable
+      createGroup(groupsLib.PALETTE[0].name);
+      createGroup(groupsLib.PALETTE[1].name);
       session.joinUrl = `${BASE_URL}/play?code=${session.code}`;
       QRCode.toDataURL(session.joinUrl, { width: 360, margin: 1 })
         .then((url) => {
@@ -761,6 +837,8 @@ function registerAdminHandlers(socket) {
     'admin:start',
     guard((data, ack) => {
       if (!session) return ack({ error: 'No session.' });
+      if (session.groups.length < 2)
+        return ack({ error: 'Create at least two groups before starting.' });
       const sizes = groupSizes();
       const thin = session.groups.filter((g) => (sizes.get(g.id) || 0) < 2);
       if (thin.length && !data.force) {
@@ -867,6 +945,8 @@ function registerAdminHandlers(socket) {
     const p = session.players.get(data.token);
     if (!p) return ack({ error: 'Player not found.' });
     if (!groupById(data.groupId)) return ack({ error: 'Unknown group.' });
+    if (data.groupId !== p.groupId && groupFull(data.groupId, p.token))
+      return ack({ error: 'That group is full.' });
     p.groupId = data.groupId;
     sendPlayerState(p);
     snapshot();
@@ -874,14 +954,43 @@ function registerAdminHandlers(socket) {
     ack({ ok: true });
   }));
 
-  socket.on('admin:rebalance', guard((data, ack) => {
+  socket.on('admin:addGroup', guard((data, ack) => {
     if (!session) return ack({ error: 'No session.' });
-    const players = activePlayers();
-    // even round-robin by current name order
-    players.forEach((p, i) => {
-      p.groupId = session.groups[i % session.groups.length].id;
-      sendPlayerState(p);
-    });
+    if (session.status !== 'lobby')
+      return ack({ error: 'Add groups before the game starts.' });
+    if (session.groups.length >= groupsLib.MAX_GROUPS)
+      return ack({ error: `Maximum ${groupsLib.MAX_GROUPS} groups.` });
+    const g = createGroup(data.name);
+    snapshot();
+    emitLobby();
+    ack({ ok: true, group: g });
+  }));
+
+  socket.on('admin:renameGroup', guard((data, ack) => {
+    if (!session) return ack({ error: 'No session.' });
+    const g = groupById(data.groupId);
+    if (!g) return ack({ error: 'Unknown group.' });
+    const name = String(data.name || '').trim().slice(0, 30);
+    if (!name) return ack({ error: 'Group name is required.' });
+    g.name = name;
+    snapshot();
+    emitLobby();
+    // refresh banners for members of the renamed group
+    for (const p of activePlayers()) if (p.groupId === g.id) sendPlayerState(p);
+    ack({ ok: true });
+  }));
+
+  socket.on('admin:deleteGroup', guard((data, ack) => {
+    if (!session) return ack({ error: 'No session.' });
+    if (session.status !== 'lobby')
+      return ack({ error: 'Delete groups before the game starts.' });
+    const g = groupById(data.groupId);
+    if (!g) return ack({ error: 'Unknown group.' });
+    const members = activePlayers().filter((p) => p.groupId === g.id).length;
+    if (members > 0)
+      return ack({ error: 'Move its players to another group first.' });
+    session.groups = session.groups.filter((x) => x.id !== g.id);
+    session.groups.forEach((x, i) => (x.position = i));
     snapshot();
     emitLobby();
     ack({ ok: true });
@@ -891,7 +1000,13 @@ function registerAdminHandlers(socket) {
     if (!session) return ack({ error: 'No session.' });
     const pend = session.pending.get(data.token);
     if (!pend) return ack({ error: 'No such pending player.' });
-    const groupId = groupById(data.groupId) ? data.groupId : assignGroupRoundRobin();
+    const groupId = groupById(data.groupId)
+      ? data.groupId
+      : groupById(pend.desiredGroupId)
+        ? pend.desiredGroupId
+        : groupsLib.smallestGroup(session.groups, groupSizes());
+    if (!groupById(groupId)) return ack({ error: 'No group to admit into.' });
+    if (groupFull(groupId)) return ack({ error: 'That group is full.' });
     session.pending.delete(data.token);
     const p = {
       token: pend.token,

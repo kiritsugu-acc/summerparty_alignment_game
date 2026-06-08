@@ -44,6 +44,8 @@ const socket = io({ auth: { role: 'player', token: TOKEN } });
 let state = { group: null, round: -1, answered: false, options: [] };
 let countdownTimer = null;
 let endsAt = null;
+let availableGroups = [];
+let me = { status: null, sessionStatus: null, name: '', groupId: null };
 
 $('joinBtn').addEventListener('click', join);
 $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(); });
@@ -51,15 +53,42 @@ $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') join(
 function join() {
   const code = $('codeInput').value.trim().toUpperCase();
   const name = $('nameInput').value.trim();
+  const groupId = $('groupSelect').value;
   $('joinError').classList.add('hidden');
   if (!code) return showJoinError('Enter the room code.');
   if (!name) return showJoinError('Enter your name.');
+  if (!groupId) return showJoinError('Pick a group.');
   localStorage.setItem('aligned:name', name);
   $('joinBtn').disabled = true;
-  socket.emit('player:join', { code, name, token: TOKEN }, (res) => {
+  socket.emit('player:join', { code, name, token: TOKEN, groupId }, (res) => {
     $('joinBtn').disabled = false;
     if (res && res.error) return showJoinError(res.error);
   });
+}
+
+// ---- available groups (join dropdown + lobby edit) ------------------------
+socket.on('groups:available', (data) => {
+  availableGroups = data.groups || [];
+  renderJoinGroups();
+  renderEditGroups();
+});
+
+function renderJoinGroups() {
+  const sel = $('groupSelect');
+  const prev = sel.value;
+  if (!availableGroups.length) {
+    sel.innerHTML = '<option value="">No groups yet — ask the host</option>';
+    $('joinBtn').disabled = true;
+    return;
+  }
+  $('joinBtn').disabled = false;
+  sel.innerHTML = availableGroups
+    .map((g) => {
+      const label = `${g.name} (${g.count}/${g.capacity})${g.full ? ' — full' : ''}`;
+      return `<option value="${g.id}" ${g.full ? 'disabled' : ''}>${escapeHtml(label)}</option>`;
+    })
+    .join('');
+  if (prev && availableGroups.some((g) => g.id === prev && !g.full)) sel.value = prev;
 }
 function showJoinError(msg) {
   const el = $('joinError');
@@ -70,7 +99,12 @@ function showJoinError(msg) {
 // ---- server-driven state --------------------------------------------------
 socket.on('player:state', (s) => {
   state.group = s.group;
+  me.status = s.status;
+  me.sessionStatus = s.sessionStatus;
+  me.name = s.name || me.name;
+  me.groupId = s.group ? s.group.id : me.groupId;
   setBanner(s.group);
+  updateEditPanel();
   if (s.status === 'pending') {
     show('wait');
     $('waitTitle').textContent = 'Waiting to be admitted';
@@ -89,9 +123,60 @@ socket.on('player:state', (s) => {
   }
 });
 
+// ---- lobby edit (change name/group before the game starts) ----------------
+function updateEditPanel() {
+  const canEdit = me.status === 'active' && me.sessionStatus === 'lobby';
+  $('editPanel').classList.toggle('hidden', !canEdit);
+  if (!canEdit) {
+    $('editForm').classList.add('hidden');
+    $('editToggle').classList.remove('hidden');
+  }
+}
+
+function renderEditGroups() {
+  const sel = $('editGroup');
+  if (!sel) return;
+  sel.innerHTML = availableGroups
+    .map((g) => {
+      const disabled = g.full && g.id !== me.groupId;
+      const label = `${g.name} (${g.count}/${g.capacity})${g.full ? ' — full' : ''}`;
+      return `<option value="${g.id}" ${disabled ? 'disabled' : ''}>${escapeHtml(label)}</option>`;
+    })
+    .join('');
+  if (me.groupId) sel.value = me.groupId;
+}
+
+$('editToggle').addEventListener('click', () => {
+  $('editName').value = me.name || '';
+  renderEditGroups();
+  $('editError').classList.add('hidden');
+  $('editForm').classList.remove('hidden');
+  $('editToggle').classList.add('hidden');
+});
+$('editCancel').addEventListener('click', () => {
+  $('editForm').classList.add('hidden');
+  $('editToggle').classList.remove('hidden');
+});
+$('editSave').addEventListener('click', () => {
+  const name = $('editName').value.trim();
+  const groupId = $('editGroup').value;
+  $('editError').classList.add('hidden');
+  socket.emit('player:update', { name, groupId }, (res) => {
+    if (res && res.error) {
+      const el = $('editError');
+      el.textContent = res.error;
+      el.classList.remove('hidden');
+      return;
+    }
+    $('editForm').classList.add('hidden');
+    $('editToggle').classList.remove('hidden');
+  });
+});
+
 function showLobbyWait(s) {
   show('wait');
   $('waitAlignment').classList.add('hidden');
+  updateEditPanel();
   if (s.sessionStatus === 'lobby' || s.sessionStatus === undefined) {
     $('waitTitle').textContent = "You're in!";
     $('waitMsg').textContent = 'Waiting for the host to start the game…';

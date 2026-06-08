@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aligned — Admin</title>
+  <link rel="stylesheet" href="/base.css" />
+  <link rel="stylesheet" href="/admin.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Aligned <span class="muted">admin</span></h1>
+    <div id="statusPill" class="pill">No session</div>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT: question bank + setup -->
+    <aside class="sidebar">
+      <section class="card">
+        <h2>Question bank</h2>
+        <ul id="questionList" class="q-list"></ul>
+        <button id="newQuestionBtn" class="secondary" style="width:100%;margin-top:10px;">+ Add question</button>
+      </section>
+
+      <section class="card">
+        <h2>Game setup</h2>
+        <label class="fld">Grouping
+          <select id="groupMode">
+            <option value="count">By number of groups</option>
+            <option value="size">By target group size</option>
+          </select>
+        </label>
+        <label class="fld"><span id="groupValueLabel">Number of groups</span>
+          <input id="groupValue" type="number" min="1" max="12" value="2" />
+        </label>
+        <label class="fld">Default time per question (s)
+          <input id="defaultTime" type="number" min="3" max="300" value="10" />
+        </label>
+        <label class="fld checkbox">
+          <input id="autoAdvance" type="checkbox" checked />
+          Auto-advance to next question
+        </label>
+        <button id="createBtn" style="width:100%;">Create session</button>
+        <p id="setupMsg" class="muted" style="margin-top:8px;"></p>
+      </section>
+    </aside>
+
+    <!-- RIGHT: live -->
+    <section class="main">
+      <!-- pre-session -->
+      <div id="noSession" class="card center empty">
+        <h2>No active session</h2>
+        <p class="muted">Build your question bank, choose grouping, and click <b>Create session</b>.</p>
+      </div>
+
+      <!-- session -->
+      <div id="sessionPanel" class="hidden">
+        <div class="session-head card">
+          <div class="join-info">
+            <div class="code-big" id="roomCode">—</div>
+            <div class="muted" id="joinUrl"></div>
+            <div class="muted">Players join at <b id="playUrl"></b></div>
+          </div>
+          <img id="qr" class="qr-sm" alt="QR" />
+        </div>
+
+        <div class="card controls">
+          <h2>Controls</h2>
+          <div class="control-row">
+            <button id="startBtn">▶ Start game</button>
+            <button id="nextBtn" class="secondary">⏭ Next</button>
+            <button id="pauseBtn" class="secondary">⏸ Pause</button>
+            <button id="resumeBtn" class="secondary hidden">▶ Resume</button>
+            <button id="skipBtn" class="secondary">⏩ Skip</button>
+            <button id="reopenBtn" class="secondary">↩ Re-open</button>
+            <button id="rebalanceBtn" class="ghost">⚖ Rebalance</button>
+            <button id="resetBtn" class="danger">✖ End session</button>
+          </div>
+          <div id="liveInfo" class="live-info muted"></div>
+        </div>
+
+        <div id="pendingCard" class="card hidden">
+          <h2>Join requests <span id="pendingCount" class="pill">0</span></h2>
+          <ul id="pendingList" class="pending-list"></ul>
+        </div>
+
+        <div class="card">
+          <h2>Players <span id="playerCount" class="pill">0</span></h2>
+          <div id="groupColumns" class="group-columns"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Question editor modal -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-card card">
+      <h2 id="modalTitle">Add question</h2>
+      <label class="fld">Question
+        <input id="qText" placeholder="What should we order for the team lunch?" />
+      </label>
+      <div id="optionsWrap"></div>
+      <button id="addOptionBtn" class="ghost" style="width:100%;">+ Add option</button>
+      <label class="fld">Time limit (seconds)
+        <input id="qTime" type="number" min="3" max="300" value="10" />
+      </label>
+      <p id="modalErr" class="error hidden"></p>
+      <div class="row" style="justify-content:flex-end;margin-top:14px;">
+        <button id="cancelModal" class="secondary">Cancel</button>
+        <button id="saveQuestion">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+body { overflow: hidden; }
+.stage {
+  min-height: 100vh;
+  padding: 4vh 4vw;
+  display: flex;
+  flex-direction: column;
+  gap: 2vh;
+}
+.hidden { display: none !important; }
+
+.conn-banner {
+  position: fixed; top: 0; left: 0; right: 0;
+  background: var(--warn); color: #1a1500; text-align: center;
+  padding: 8px; font-weight: 700; z-index: 50;
+}
+
+/* Lobby */
+.lobby-grid {
+  display: grid; grid-template-columns: 1.2fr 1fr; gap: 4vw;
+  align-items: center; flex: 1;
+}
+.brand-xl { font-size: 6vw; margin: 0; letter-spacing: 1px; }
+.tagline { font-size: 2.2vw; color: var(--muted); margin: 0 0 4vh; }
+.join-instructions { display: flex; flex-direction: column; gap: 2vh; }
+.step { font-size: 1.8vw; display: flex; align-items: center; gap: 16px; }
+.step .num {
+  width: 2.6vw; height: 2.6vw; min-width: 36px; min-height: 36px;
+  border-radius: 50%; background: var(--accent);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800;
+}
+.code-chip {
+  background: var(--panel-2); padding: 2px 14px; border-radius: 10px;
+  letter-spacing: 3px;
+}
+.join-url { margin-top: 3vh; font-size: 1.4vw; word-break: break-all; }
+.lobby-right { text-align: center; }
+.qr {
+  width: 34vh; height: 34vh; background: white; border-radius: 20px;
+  padding: 14px; box-shadow: var(--shadow);
+}
+.joined-count { font-size: 3vw; font-weight: 800; margin-top: 2vh; }
+
+.group-chips { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.group-chip {
+  padding: 8px 18px; border-radius: 999px; font-weight: 800;
+  color: #0b0d18; font-size: 1.3vw;
+}
+
+/* Question */
+.q-top { display: flex; align-items: center; justify-content: space-between; }
+.big-countdown {
+  font-size: 5vw; font-weight: 800;
+  width: 9vw; height: 9vw; min-width: 110px; min-height: 110px;
+  border-radius: 50%; background: var(--panel);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: var(--shadow);
+}
+.big-countdown.urgent { color: var(--bad); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { transform: scale(1.06); } }
+.answers-in { font-size: 2.4vw; font-weight: 700; }
+.present-q-text { font-size: 4vw; line-height: 1.15; margin: 2vh 0; }
+.present-options {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2vh; flex: 1;
+}
+.present-option {
+  background: var(--panel); border-radius: 16px; padding: 2.4vh 2vw;
+  font-size: 2.4vw; display: flex; align-items: center; gap: 18px;
+}
+.present-option .ix {
+  width: 3.4vw; height: 3.4vw; min-width: 48px; min-height: 48px;
+  border-radius: 12px; background: var(--panel-2);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-weight: 800;
+}
+.answer-bar {
+  height: 18px; background: var(--panel); border-radius: 999px; overflow: hidden;
+}
+.answer-bar-fill {
+  height: 100%; width: 0%; background: var(--good);
+  transition: width 0.4s ease;
+}
+
+/* Standings */
+.stage-title { font-size: 3.6vw; text-align: center; margin: 1vh 0; }
+.align-meters { display: flex; flex-direction: column; gap: 1.6vh; flex: 1; justify-content: center; }
+.align-meter { display: grid; grid-template-columns: 16vw 1fr auto; gap: 18px; align-items: center; }
+.align-meter .label { font-size: 2vw; font-weight: 800; text-align: right; }
+.meter-track { height: 4vh; background: var(--panel); border-radius: 999px; overflow: hidden; }
+.meter-fill { height: 100%; width: 0; transition: width 1s cubic-bezier(.2,.8,.2,1); border-radius: 999px; }
+.align-meter .verdict { font-size: 1.8vw; font-weight: 700; white-space: nowrap; }
+.scoreboard-title { font-size: 1.8vw; margin: 2vh 0 1vh; }
+.scoreboard { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
+.score-tile {
+  padding: 12px 20px; border-radius: 14px; background: var(--panel);
+  border-left: 8px solid var(--accent); font-size: 1.6vw; font-weight: 700;
+}
+
+/* Final */
+.final-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 3vw; flex: 1; }
+.chart-wrap { position: relative; min-height: 60vh; }
+.winner-box {
+  background: var(--panel); border-radius: 18px; padding: 3vh 2vw;
+  text-align: center;
+}
+.winner-box .crown { font-size: 4vw; }
+.winner-box .wname { font-size: 3vw; font-weight: 900; }
+.stats-box { margin-top: 2vh; display: flex; flex-direction: column; gap: 1.6vh; }
+.stat-card { background: var(--panel); border-radius: 14px; padding: 2vh 1.6vw; }
+.stat-card .h { font-size: 1.4vw; color: var(--muted); font-weight: 700; }
+.stat-card .v { font-size: 1.8vw; font-weight: 700; margin-top: 6px; }

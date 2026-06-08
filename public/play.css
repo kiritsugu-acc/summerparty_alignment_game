@@ -1,0 +1,99 @@
+#app { min-height: 100vh; display: flex; flex-direction: column; }
+
+.screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 18px;
+  gap: 14px;
+}
+
+.brand {
+  font-size: 2.4rem;
+  margin: 0 0 4px;
+  text-align: center;
+  letter-spacing: 0.5px;
+}
+.join-card { max-width: 460px; margin: 0 auto; width: 100%; }
+.join-card label { display: block; font-size: 0.9rem; color: var(--muted); }
+.join-card label input { margin-top: 6px; }
+.join-card button { width: 100%; padding: 16px; font-size: 1.1rem; }
+
+.group-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: #0b0d18;
+  background: var(--accent);
+}
+.group-dot {
+  width: 16px; height: 16px; border-radius: 50%;
+  background: rgba(0,0,0,0.35);
+}
+
+.waiting-card { max-width: 460px; margin: 0 auto; width: 100%; }
+.spinner {
+  width: 44px; height: 44px; margin: 0 auto 14px;
+  border: 4px solid var(--panel-2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.q-header {
+  display: flex; align-items: center; justify-content: space-between;
+}
+.countdown {
+  font-size: 2rem; font-weight: 800;
+  width: 64px; height: 64px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--panel); box-shadow: var(--shadow);
+}
+.countdown.urgent { color: var(--bad); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { transform: scale(1.08); } }
+
+.q-text { font-size: 1.5rem; margin: 6px 0 4px; line-height: 1.25; }
+
+.option-grid {
+  display: grid; grid-template-columns: 1fr; gap: 12px;
+}
+@media (min-width: 520px) {
+  .option-grid { grid-template-columns: 1fr 1fr; }
+}
+.option-btn {
+  text-align: left;
+  padding: 20px;
+  font-size: 1.15rem;
+  background: var(--panel);
+  border: 2px solid transparent;
+  min-height: 64px;
+  display: flex; align-items: center; gap: 12px;
+  color: var(--text);
+}
+.option-btn .ix {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: var(--panel-2); display: inline-flex;
+  align-items: center; justify-content: center; font-weight: 800;
+  flex: 0 0 auto;
+}
+.option-btn.selected {
+  border-color: var(--good);
+  background: var(--panel-2);
+}
+.option-btn.dim { opacity: 0.45; }
+
+.answered-badge {
+  text-align: center; font-weight: 700; color: var(--good);
+  font-size: 1.2rem; padding: 12px;
+}
+
+.align-chip {
+  margin-top: 14px; font-size: 1.3rem; font-weight: 800;
+}
+
+.error { color: var(--bad); font-weight: 600; }

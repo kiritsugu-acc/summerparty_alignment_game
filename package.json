@@ -1,0 +1,22 @@
+{
+  "name": "aligned",
+  "version": "1.0.0",
+  "description": "Aligned — a real-time team alignment party game (scored on agreement, not correctness).",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "tunnel": "node server.js --tunnel",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@ngrok/ngrok": "^1.7.0",
+    "better-sqlite3": "^12.10.0",
+    "express": "^4.22.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.3"
+  }
+}

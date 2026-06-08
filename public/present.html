@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aligned — Big Screen</title>
+  <link rel="stylesheet" href="/base.css" />
+  <link rel="stylesheet" href="/present.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="connBanner" class="conn-banner hidden">Reconnecting…</div>
+
+  <!-- Lobby -->
+  <section id="lobbyView" class="stage">
+    <div class="lobby-grid">
+      <div class="lobby-left">
+        <h1 class="brand-xl">Aligned</h1>
+        <p class="tagline">How aligned is your team?</p>
+        <div class="join-instructions">
+          <div class="step"><span class="num">1</span> Scan the code or visit the link</div>
+          <div class="step"><span class="num">2</span> Enter room code <b id="lobbyCode" class="code-chip">—</b></div>
+          <div class="step"><span class="num">3</span> Pick your name and wait</div>
+        </div>
+        <div class="join-url muted" id="lobbyUrl"></div>
+      </div>
+      <div class="lobby-right">
+        <img id="qrImg" class="qr" alt="Join QR code" />
+        <div class="joined-count"><span id="joinCount">0</span> joined</div>
+      </div>
+    </div>
+    <div id="groupChips" class="group-chips"></div>
+  </section>
+
+  <!-- Question -->
+  <section id="questionView" class="stage hidden">
+    <div class="q-top">
+      <div id="presentProgress" class="muted"></div>
+      <div id="presentCountdown" class="big-countdown">10</div>
+      <div class="answers-in"><span id="answersIn">0</span> / <span id="answersTotal">0</span> answered</div>
+    </div>
+    <h1 id="presentQText" class="present-q-text"></h1>
+    <div id="presentOptions" class="present-options"></div>
+    <div id="answerBar" class="answer-bar"><div id="answerBarFill" class="answer-bar-fill"></div></div>
+  </section>
+
+  <!-- Between rounds -->
+  <section id="standingsView" class="stage hidden">
+    <h1 class="stage-title">Round <span id="standingsRound">1</span> — are you aligned?</h1>
+    <div id="alignMeters" class="align-meters"></div>
+    <h2 class="muted center scoreboard-title">Scoreboard</h2>
+    <div id="standingsBoard" class="scoreboard"></div>
+  </section>
+
+  <!-- Final -->
+  <section id="finalView" class="stage hidden">
+    <h1 class="stage-title" id="finalTitle">Final results</h1>
+    <div class="final-grid">
+      <div class="chart-wrap"><canvas id="raceChart"></canvas></div>
+      <div class="final-side">
+        <div id="winnerBox" class="winner-box"></div>
+        <div id="statsBox" class="stats-box"></div>
+        <div class="row" style="margin-top:16px;">
+          <button id="replayBtn" class="secondary">↻ Replay</button>
+          <button id="csvBtn">Download CSV</button>
+          <button id="jsonBtn" class="secondary">Download JSON</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/present.js"></script>
+</body>
+</html>

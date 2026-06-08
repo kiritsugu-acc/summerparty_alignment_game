@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0f1220" />
+  <title>Aligned — Join</title>
+  <link rel="stylesheet" href="/base.css" />
+  <link rel="stylesheet" href="/play.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Group banner -->
+    <header id="groupBanner" class="group-banner hidden">
+      <span id="groupDot" class="group-dot"></span>
+      <span id="groupName">—</span>
+    </header>
+
+    <!-- Join -->
+    <section id="joinView" class="screen">
+      <div class="card join-card">
+        <h1 class="brand">Aligned</h1>
+        <p class="muted center">How aligned is your team? Join to find out.</p>
+        <div class="col">
+          <label>Room code
+            <input id="codeInput" autocomplete="off" autocapitalize="characters"
+                   placeholder="e.g. FROG7" maxlength="8" />
+          </label>
+          <label>Your name
+            <input id="nameInput" autocomplete="off" placeholder="Display name" maxlength="20" />
+          </label>
+          <button id="joinBtn">Join game</button>
+          <p id="joinError" class="error hidden"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Waiting (lobby / between rounds / pending) -->
+    <section id="waitView" class="screen hidden">
+      <div class="card center waiting-card">
+        <div id="waitSpinner" class="spinner"></div>
+        <h2 id="waitTitle">Waiting…</h2>
+        <p id="waitMsg" class="muted"></p>
+        <div id="waitAlignment" class="align-chip hidden"></div>
+      </div>
+    </section>
+
+    <!-- Question -->
+    <section id="questionView" class="screen hidden">
+      <div class="q-header">
+        <div id="qCountdown" class="countdown">10</div>
+        <div id="qProgress" class="muted"></div>
+      </div>
+      <h2 id="qText" class="q-text"></h2>
+      <div id="optionGrid" class="option-grid"></div>
+      <div id="answeredBadge" class="answered-badge hidden">✓ Answer received</div>
+    </section>
+
+    <!-- Game over -->
+    <section id="overView" class="screen hidden">
+      <div class="card center">
+        <h1>🎉</h1>
+        <h2>That's a wrap!</h2>
+        <p class="muted">Look up at the big screen for the results.</p>
+      </div>
+    </section>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/play.js"></script>
+</body>
+</html>

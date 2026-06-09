@@ -59,6 +59,38 @@ Run the scoring unit tests with:
 npm test
 ```
 
+## Run with Docker
+
+Lets you spin the game up on any laptop with Docker — no Node toolchain needed.
+
+```bash
+# build + run (Compose). HOST_IP must be this laptop's LAN IP so the
+# QR / join link point at this machine (a container can't auto-detect it).
+HOST_IP=$(ipconfig getifaddr en0) docker compose up --build      # macOS
+HOST_IP=$(hostname -I | awk '{print $1}') docker compose up --build   # Linux
+```
+
+Then read the **Admin / Big-screen** URLs from the container logs (they include
+the unguessable key) and open them on this laptop; players join the `/play` URL
+on the same Wi-Fi.
+
+Without Compose:
+
+```bash
+docker build -t aligned .
+docker run --rm -p 3000:3000 -e HOST_IP=192.168.1.42 -v "$PWD/data:/app/data" aligned
+```
+
+Notes:
+- **Why `HOST_IP`?** In a container the auto-detected address is the container's
+  internal IP, which players can't reach. Set `HOST_IP` to the host laptop's LAN
+  IP (the server prints a warning if you forget). Players must be on the same Wi-Fi.
+- **Persistence:** the SQLite DB (question bank + crash-resume snapshot) is stored
+  in the mounted `./data` volume, so it survives container restarts.
+- **Public tunnel instead of LAN:** set `PUBLIC_URL=https://…` (any tunnel you run),
+  or `USE_NGROK=1` with `NGROK_AUTHTOKEN=…`. These override `HOST_IP`.
+- **Port:** change the host port with `PORT=8080 docker compose up` (maps to 3000 inside).
+
 ## Scoring rule
 
 For each question, within each group:
@@ -147,6 +179,7 @@ data/game.db         SQLite file (auto-created, gitignored)
 | Var | Purpose |
 |-----|---------|
 | `PORT` | HTTP port (default `3000`) |
+| `HOST_IP` | LAN IP to advertise in the QR/join URL (set this when running in Docker) |
 | `USE_NGROK=1` | Start an ngrok tunnel (same as `--tunnel`) |
 | `NGROK_AUTHTOKEN` | ngrok authtoken used when tunneling |
 | `PUBLIC_URL` | Manually supplied public base URL (overrides everything) |

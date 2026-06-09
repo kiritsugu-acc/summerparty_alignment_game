@@ -1,0 +1,23 @@
+services:
+  aligned:
+    build: .
+    image: aligned:latest
+    container_name: aligned
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      # Port inside the container (keep 3000; change the host side in `ports`).
+      PORT: 3000
+      # The host laptop's LAN IP, so the QR / join link point at this machine
+      # (a container can't auto-detect it). Find it with `ipconfig getifaddr en0`
+      # on macOS or `hostname -I` on Linux. Players must be on the same Wi-Fi.
+      HOST_IP: ${HOST_IP:-}
+      # Optional: paste a public tunnel URL instead of using LAN.
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      # Optional: run an ngrok tunnel (also set USE_NGROK=1 below).
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+      USE_NGROK: ${USE_NGROK:-}
+    volumes:
+      # Persist the SQLite database (question bank + crash-resume snapshot).
+      - ./data:/app/data

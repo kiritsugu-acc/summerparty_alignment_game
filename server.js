@@ -1090,10 +1090,17 @@ async function start() {
     console.log(line);
     console.log('  Open the Admin URL on your laptop to build questions and start.');
     console.log('  Keep the Admin/Big-screen URLs private — anyone with them can control the game.');
-    if (resolved.mode === 'lan') {
+    const inContainer = require('fs').existsSync('/.dockerenv');
+    if (inContainer && resolved.mode === 'lan') {
+      console.log('  ⚠ Running in a container without HOST_IP/PUBLIC_URL: the address above is the');
+      console.log('  container\'s internal IP and players cannot reach it. Restart with the host');
+      console.log('  laptop\'s LAN IP, e.g.  HOST_IP=192.168.1.42 docker compose up');
+      console.log(line);
+    }
+    if (resolved.mode === 'lan' || resolved.mode === 'lan (HOST_IP)') {
       console.log('  LAN mode: players must be on the SAME Wi-Fi. If they cannot connect,');
       console.log('  allow incoming connections on the port in your firewall, and check that');
-      console.log('  the network does not have client isolation (use --tunnel to bypass).');
+      console.log('  the network does not have client isolation (use a tunnel to bypass).');
     }
     console.log(line + '\n');
   });

@@ -72,6 +72,16 @@
 .add-group-row { gap: 8px; }
 .add-group-row input { flex: 1; }
 
+/* mid-game report */
+.mid-report-board { display: flex; flex-direction: column; gap: 8px; }
+.mid-report-row {
+  display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center;
+  background: var(--panel-2); border-radius: 12px; padding: 10px 12px; border-left: 6px solid var(--accent);
+}
+.mid-report-row .mr-rank { font-weight: 800; color: var(--muted); text-align: center; }
+.mid-report-row .mr-name { font-weight: 700; }
+.mid-report-row .mr-pts { font-weight: 800; font-size: 1.2rem; }
+
 /* modal */
 .modal {
   position: fixed; inset: 0; background: rgba(0,0,0,0.6);

@@ -18,6 +18,7 @@ const views = {
   join: $('joinView'),
   wait: $('waitView'),
   question: $('questionView'),
+  mid: $('midView'),
   over: $('overView'),
 };
 function show(name) {
@@ -272,7 +273,95 @@ socket.on('round:standings', (data) => {
   }
 });
 
-socket.on('game:over', () => { show('over'); });
+// ---- shared animated leaderboard -----------------------------------------
+function renderLeaderboard(container, rows, myGroupId) {
+  // rows: [{ groupId, name, color, points }]
+  const sorted = [...rows].sort((a, b) => b.points - a.points);
+  const max = Math.max(1, ...sorted.map((r) => r.points));
+  container.innerHTML = '';
+  sorted.forEach((r, i) => {
+    const row = document.createElement('div');
+    row.className = 'lb-row' + (r.groupId === myGroupId ? ' mine' : '');
+    row.innerHTML = `
+      <div class="lb-rank">${i + 1}</div>
+      <div class="lb-main">
+        <div class="lb-name">${escapeHtml(r.name)}${r.groupId === myGroupId ? ' <span class="lb-you">you</span>' : ''}</div>
+        <div class="lb-track"><div class="lb-fill" style="background:${r.color}"></div></div>
+      </div>
+      <div class="lb-pts" data-target="${r.points}">0</div>`;
+    container.appendChild(row);
+    const fill = row.querySelector('.lb-fill');
+    const pts = row.querySelector('.lb-pts');
+    requestAnimationFrame(() => {
+      fill.style.width = (r.points / max) * 100 + '%';
+    });
+    countUp(pts, r.points, 800);
+  });
+}
+
+function countUp(el, target, ms) {
+  if (target <= 0) { el.textContent = '0'; return; }
+  const start = performance.now();
+  const tick = (now) => {
+    const t = Math.min(1, (now - start) / ms);
+    el.textContent = Math.round(t * target);
+    if (t < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+// ---- mid-game halftime leaderboard ----------------------------------------
+socket.on('report:mid', (data) => {
+  clearInterval(countdownTimer);
+  show('mid');
+  $('midTitle').textContent = data.leaders && data.leaders.length
+    ? (data.leaders.length > 1 ? 'Halftime — tied at the top!' : `Halftime — ${data.leaders[0]} leads!`)
+    : 'Halftime';
+  $('midSub').textContent = `Standings after round ${data.round} of ${data.total}`;
+  renderLeaderboard(
+    $('midBoard'),
+    data.standings.map((s) => ({ groupId: s.groupId, name: s.name, color: s.color, points: s.cumulative })),
+    state.group && state.group.id
+  );
+});
+
+// ---- final results --------------------------------------------------------
+socket.on('game:over', (r) => {
+  clearInterval(countdownTimer);
+  show('over');
+  const multi = r.winnerNames.length > 1;
+  $('winnerCrown').textContent = multi ? '🤝' : '👑';
+  $('winnerLabel').textContent = multi ? "It's a tie!" : 'Winning group';
+  $('winnerName').textContent = r.winnerNames.join(' & ') || '—';
+  $('winnerScore').textContent = `${r.topScore} points`;
+
+  renderLeaderboard(
+    $('resultsBoard'),
+    r.groups.map((g) => ({ groupId: g.id, name: g.name, color: g.color, points: r.totals[g.id] || 0 })),
+    state.group && state.group.id
+  );
+
+  if (r.mostShared) {
+    $('sharedCard').classList.remove('hidden');
+    $('sharedText').textContent =
+      `${r.mostShared.count} chose “${r.mostShared.optionText}” for “${r.mostShared.questionText}”`;
+    $('sharedWho').textContent = r.mostShared.playerNames.length
+      ? 'Shared by: ' + r.mostShared.playerNames.join(', ')
+      : '';
+  }
+});
+
+// ---- personal "who aligned with you" --------------------------------------
+socket.on('player:results', (pr) => {
+  if (!pr) return;
+  $('matchesCard').classList.remove('hidden');
+  const fmt = (m, scope) => {
+    if (!m) return `<span class="muted">No ${scope} match this game.</span>`;
+    return `${escapeHtml(m.name)} <span class="muted">— same answer on ${m.same} of ${pr.totalQuestions}</span>`;
+  };
+  $('matchGroup').innerHTML = `<span class="match-label">In your group:</span> ${fmt(pr.inGroup, 'in-group')}`;
+  $('matchOverall').innerHTML = `<span class="match-label">Overall:</span> ${fmt(pr.overall, 'overall')}`;
+});
 
 socket.on('game:paused', () => {
   if (!views.question.classList.contains('hidden')) {

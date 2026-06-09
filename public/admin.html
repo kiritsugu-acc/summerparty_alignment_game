@@ -65,9 +65,17 @@
             <button id="resumeBtn" class="secondary hidden">▶ Resume</button>
             <button id="skipBtn" class="secondary">⏩ Skip</button>
             <button id="reopenBtn" class="secondary">↩ Re-open</button>
+            <button id="leaderboardBtn" class="secondary">📊 Show leaderboard</button>
             <button id="resetBtn" class="danger">✖ End session</button>
           </div>
           <div id="liveInfo" class="live-info muted"></div>
+        </div>
+
+        <div id="midReportCard" class="card hidden">
+          <h2>Mid-game report <span class="pill" id="midReportPill">paused</span></h2>
+          <p class="muted" id="midReportSub" style="margin-top:0;"></p>
+          <div id="midReportBoard" class="mid-report-board"></div>
+          <button id="continueBtn" style="width:100%;margin-top:10px;">▶ Continue game</button>
         </div>
 
         <div class="card">

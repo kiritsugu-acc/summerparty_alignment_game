@@ -121,6 +121,15 @@ PUBLIC_URL=https://your-tunnel.example node server.js
   final chart.
 - **Suspense without spoilers.** Between rounds the big screen shows each group's
   alignment ("4 of 6 agreed!") without revealing which option they chose.
+- **Results on every phone.** When the big screen isn't available, each player's
+  phone shows the full results too: the winning group, an animated points
+  leaderboard, the **biggest agreement** of the game (which answer the most
+  people shared, and who), and **who aligned with them most** — both within their
+  group and overall. Reloading after the game still shows the results.
+- **Mid-game leaderboard.** At the halfway point the game pauses and a shared
+  standings leaderboard appears on the admin, big screen, and all phones; the
+  admin clicks **Continue** to resume. The admin can also show it on demand
+  between rounds.
 - **Admin recovery controls.** Pause/resume, skip, re-open a closed question,
   kick a player, and move a player between groups. Late joiners after the game
   starts wait in a **join-requests queue** that the host admits (choosing a group).

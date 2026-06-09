@@ -168,6 +168,8 @@ $('pauseBtn').onclick = () => cmd('admin:pause');
 $('resumeBtn').onclick = () => cmd('admin:resume');
 $('skipBtn').onclick = () => cmd('admin:skip');
 $('reopenBtn').onclick = () => cmd('admin:reopen');
+$('leaderboardBtn').onclick = () => cmd('admin:showLeaderboard');
+$('continueBtn').onclick = () => { $('midReportCard').classList.add('hidden'); cmd('admin:next'); };
 $('resetBtn').onclick = () => { if (confirm('End this session and clear it?')) cmd('admin:reset'); };
 
 let liveFlash = '';
@@ -180,16 +182,37 @@ socket.on('lobby:update', (s) => { lobby = s; renderSession(); });
 socket.on('control:hello', (h) => { /* connected */ });
 
 let liveStatusText = '';
-socket.on('question:start', (d) => { liveStatusText = `Question ${d.round + 1}/${d.total} — accepting answers`; updateLiveInfo(); toggleControls('running'); });
+socket.on('question:start', (d) => { liveStatusText = `Question ${d.round + 1}/${d.total} — accepting answers`; updateLiveInfo(); toggleControls('running'); roundOpen = true; updateLeaderboardBtn(); $('midReportCard').classList.add('hidden'); });
+socket.on('report:mid', (d) => {
+  liveStatusText = `Halftime — leaderboard shown (after round ${d.round}/${d.total})`;
+  updateLiveInfo();
+  roundOpen = false;
+  updateLeaderboardBtn();
+  $('midReportCard').classList.remove('hidden');
+  $('midReportSub').textContent = `Standings after round ${d.round} of ${d.total}. Game paused — click Continue when ready.`;
+  const board = $('midReportBoard');
+  board.innerHTML = '';
+  d.standings.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'mid-report-row';
+    row.style.borderLeftColor = s.color;
+    row.innerHTML = `<span class="mr-rank">${i + 1}</span>
+      <span class="mr-name" style="color:${s.color}">${escapeHtml(s.name)}</span>
+      <span class="mr-pts">${s.cumulative}</span>`;
+    board.appendChild(row);
+  });
+});
 socket.on('question:progress', (d) => { liveProgress = d; updateLiveInfo(); });
-socket.on('question:end', () => { liveStatusText = 'Question closed'; updateLiveInfo(); });
+socket.on('question:end', () => { liveStatusText = 'Question closed'; updateLiveInfo(); roundOpen = false; updateLeaderboardBtn(); });
 socket.on('round:standings', (d) => { liveStatusText = d.isLast ? 'Final round closed' : `Round ${d.round + 1} closed — standings on screen`; updateLiveInfo(); });
-socket.on('game:over', () => { liveStatusText = 'Game over — results on big screen'; updateLiveInfo(); toggleControls('ended'); });
+socket.on('game:over', () => { liveStatusText = 'Game over — results on screens & phones'; updateLiveInfo(); toggleControls('ended'); $('midReportCard').classList.add('hidden'); });
 socket.on('game:paused', () => toggleControls('paused'));
 socket.on('game:resumed', () => toggleControls('running'));
 socket.on('join:pending', () => { /* lobby:update follows */ });
 
 let liveProgress = null;
+let roundOpen = false;
+let currentStatus = null;
 function updateLiveInfo() {
   let txt = liveStatusText;
   if (liveProgress) txt += ` · ${liveProgress.answered}/${liveProgress.totalActive} answered`;
@@ -311,6 +334,14 @@ function toggleControls(status) {
   $('resumeBtn').classList.toggle('hidden', !showResume);
   const enoughGroups = lobby && lobby.groups && lobby.groups.length >= 2;
   $('startBtn').disabled = status !== 'lobby' || !enoughGroups;
+  currentStatus = status;
+  updateLeaderboardBtn();
+}
+
+// "Show leaderboard" is only meaningful mid-game, between questions.
+function updateLeaderboardBtn() {
+  const inGame = currentStatus === 'running' || currentStatus === 'paused';
+  $('leaderboardBtn').disabled = !inGame || roundOpen;
 }
 
 // ---- init ----

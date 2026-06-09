@@ -105,3 +105,33 @@
 .edit-form { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
 .edit-form label { font-size: 0.85rem; color: var(--muted); }
 .edit-form label input, .edit-form label select { margin-top: 6px; }
+
+/* results + halftime leaderboard */
+#midView, #overView { justify-content: flex-start; overflow-y: auto; }
+.results-wrap { width: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.small { font-size: 0.85rem; }
+
+.winner-banner { padding: 22px; }
+.winner-banner .crown { font-size: 2.6rem; }
+.winner-name { font-size: 1.8rem; margin: 4px 0; }
+
+.section-h { margin: 4px 0 0; font-size: 1rem; color: var(--muted); }
+
+.leaderboard { display: flex; flex-direction: column; gap: 8px; }
+.lb-row {
+  display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center;
+  background: var(--panel); border-radius: 12px; padding: 10px 12px;
+}
+.lb-row.mine { outline: 2px solid var(--accent); }
+.lb-rank { font-weight: 800; color: var(--muted); text-align: center; }
+.lb-name { font-weight: 700; margin-bottom: 6px; }
+.lb-you { font-size: 0.7rem; background: var(--accent); color: #06203a; padding: 1px 6px; border-radius: 999px; }
+.lb-track { height: 12px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+.lb-fill { height: 100%; width: 0; border-radius: 999px; transition: width 0.9s cubic-bezier(.2,.8,.2,1); }
+.lb-pts { font-weight: 800; font-size: 1.2rem; min-width: 2ch; text-align: right; }
+
+.result-card { padding: 16px; }
+.result-h { font-weight: 700; margin-bottom: 6px; }
+.result-v { font-size: 1.1rem; }
+.match-row { padding: 6px 0; }
+.match-label { color: var(--muted); font-weight: 600; }

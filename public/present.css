@@ -109,3 +109,12 @@ body { overflow: hidden; }
 .stat-card { background: var(--panel); border-radius: 14px; padding: 2vh 1.6vw; }
 .stat-card .h { font-size: 1.4vw; color: var(--muted); font-weight: 700; }
 .stat-card .v { font-size: 1.8vw; font-weight: 700; margin-top: 6px; }
+
+/* mid-game halftime leaderboard */
+.mid-board { display: flex; flex-direction: column; gap: 1.6vh; flex: 1; justify-content: center; max-width: 70vw; margin: 0 auto; width: 100%; }
+.mid-row { display: grid; grid-template-columns: 4vw 18vw 1fr 8vw; gap: 1.4vw; align-items: center; }
+.mid-rank { font-size: 2.4vw; font-weight: 800; color: var(--muted); text-align: center; }
+.mid-name { font-size: 2.2vw; font-weight: 800; }
+.mid-track { height: 4vh; background: var(--panel); border-radius: 999px; overflow: hidden; }
+.mid-fill { height: 100%; width: 0; border-radius: 999px; transition: width 1s cubic-bezier(.2,.8,.2,1); }
+.mid-pts { font-size: 2.6vw; font-weight: 900; text-align: right; }

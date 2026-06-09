@@ -4,7 +4,7 @@ const KEY = location.pathname.split('/').pop();
 const $ = (id) => document.getElementById(id);
 const socket = io({ auth: { role: 'present', key: KEY } });
 
-const stages = ['lobbyView', 'questionView', 'standingsView', 'finalView'];
+const stages = ['lobbyView', 'questionView', 'standingsView', 'midReportView', 'finalView'];
 function showStage(id) {
   stages.forEach((s) => $(s).classList.toggle('hidden', s !== id));
 }
@@ -125,6 +125,33 @@ socket.on('round:standings', (data) => {
     });
 });
 
+// ---- Mid-game halftime leaderboard ----------------------------------------
+socket.on('report:mid', (data) => {
+  clearInterval(countdownTimer);
+  showStage('midReportView');
+  $('midReportTitle').textContent = data.leaders && data.leaders.length
+    ? (data.leaders.length > 1
+        ? 'Halftime — tied at the top!'
+        : `Halftime — ${data.leaders[0]} leads!`)
+    : 'Halftime';
+  $('midReportSub').textContent = `Standings after round ${data.round} of ${data.total}`;
+  const board = $('midReportBoard');
+  const max = Math.max(1, ...data.standings.map((s) => s.cumulative));
+  board.innerHTML = '';
+  data.standings.forEach((s, i) => {
+    const row = document.createElement('div');
+    row.className = 'mid-row';
+    row.innerHTML = `
+      <div class="mid-rank">${i + 1}</div>
+      <div class="mid-name" style="color:${s.color}">${escapeHtml(s.name)}</div>
+      <div class="mid-track"><div class="mid-fill" style="background:${s.color}"></div></div>
+      <div class="mid-pts">${s.cumulative}</div>`;
+    board.appendChild(row);
+    const fill = row.querySelector('.mid-fill');
+    requestAnimationFrame(() => { fill.style.width = (s.cumulative / max) * 100 + '%'; });
+  });
+});
+
 // ---- Final ----------------------------------------------------------------
 let chart = null;
 socket.on('game:over', (results) => {
@@ -161,6 +188,12 @@ function renderStats(r) {
       <div class="h">🔴 Split everyone the most</div>
       <div class="v">${r.mostDivided ? escapeHtml(r.mostDivided.text) : '—'}</div>
       <div class="muted">${r.mostDivided ? 'avg ' + pct(r.mostDivided.value) + ' alignment' : ''}</div>
+    </div>
+    <div class="stat-card">
+      <div class="h">🎯 Biggest agreement</div>
+      <div class="v">${r.mostShared ? `${r.mostShared.count} chose “${escapeHtml(r.mostShared.optionText)}”` : '—'}</div>
+      <div class="muted">${r.mostShared ? escapeHtml(r.mostShared.questionText) : ''}</div>
+      <div class="muted">${r.mostShared && r.mostShared.playerNames.length ? escapeHtml(r.mostShared.playerNames.join(', ')) : ''}</div>
     </div>`;
 }
 

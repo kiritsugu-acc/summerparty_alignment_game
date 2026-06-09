@@ -45,6 +45,7 @@ function freshSession(code, config) {
     roundScores: [], // roundIndex -> { groupId -> rawScore }
     currentRound: -1,
     roundOpen: false,
+    interlude: false,
     qrDataUrl: null,
     joinUrl: null,
   };
@@ -85,6 +86,9 @@ function serializeSession(s) {
     currentRound: s.currentRound,
     joinUrl: s.joinUrl,
     qrDataUrl: s.qrDataUrl,
+    interlude: !!s.interlude,
+    results: s.results || null,
+    personalResults: s.personalResults || null,
   };
 }
 
@@ -111,6 +115,9 @@ function deserializeSession(snap) {
     roundOpen: false,
     qrDataUrl: snap.qrDataUrl || null,
     joinUrl: snap.joinUrl || null,
+    interlude: !!snap.interlude,
+    results: snap.results || null,
+    personalResults: snap.personalResults || null,
   };
   for (const p of snap.players || []) {
     s.players.set(p.token, {
@@ -243,6 +250,26 @@ function cumulativeForGroup(groupId, uptoRound) {
   return sum;
 }
 
+// Ranked cumulative standings + current leader(s), for the mid-game leaderboard.
+function midReportPayload() {
+  const standings = session.groups
+    .map((g) => ({
+      groupId: g.id,
+      name: g.name,
+      color: g.color,
+      cumulative: cumulativeForGroup(g.id, session.currentRound),
+    }))
+    .sort((a, b) => b.cumulative - a.cumulative);
+  const top = standings.length ? standings[0].cumulative : 0;
+  const leaders = standings.filter((s) => s.cumulative === top && top > 0).map((s) => s.name);
+  return {
+    round: session.currentRound + 1, // 1-based, completed
+    total: session.questions.length,
+    standings,
+    leaders,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Socket.IO emit helpers
 // ---------------------------------------------------------------------------
@@ -344,6 +371,7 @@ function openQuestion(idx) {
   session.currentRound = idx;
   session.roundOpen = true;
   session.status = 'running';
+  session.interlude = false; // leaving any mid-game leaderboard pause
   if (!session.answers[idx]) session.answers[idx] = new Map();
   const q = session.questions[idx];
   session.endsAt = Date.now() + q.timeLimit * 1000;
@@ -434,9 +462,18 @@ function closeQuestion(reason) {
   });
   emitLobby();
 
-  if (round >= session.questions.length - 1) {
+  const total = session.questions.length;
+  if (round >= total - 1) {
     endGame();
-  } else if (session.config.autoAdvance) {
+    return;
+  }
+  // Halftime: pause on a shared leaderboard so everyone sees the standings.
+  const mid = Math.floor(total / 2);
+  if (round + 1 === mid && mid >= 1 && mid < total) {
+    showLeaderboardInterlude();
+    return;
+  }
+  if (session.config.autoAdvance) {
     interRoundHandle = setTimeout(() => nextQuestion(), 6000);
   }
 }
@@ -448,6 +485,19 @@ function nextQuestion() {
     return;
   }
   openQuestion(session.currentRound + 1);
+}
+
+// Pause the game on a shared leaderboard until the admin continues.
+function showLeaderboardInterlude() {
+  if (interRoundHandle) {
+    clearTimeout(interRoundHandle);
+    interRoundHandle = null;
+  }
+  session.interlude = true;
+  session.status = 'paused';
+  io.to(ROOM_ALL).emit('report:mid', midReportPayload());
+  emitLobby();
+  snapshot();
 }
 
 function buildResults() {
@@ -484,6 +534,32 @@ function buildResults() {
   });
   const stats = scoring.alignmentStats(perQuestionPerGroup);
 
+  // biggest single agreement across the whole game (question + option + who)
+  const active = activePlayers();
+  const activeTokens = new Set(active.map((p) => p.token));
+  const perRoundChoices = session.questions.map((q, r) => {
+    const map = session.answers[r] || new Map();
+    const choices = [];
+    for (const [token, option] of map) {
+      if (activeTokens.has(token)) choices.push({ token, option });
+    }
+    return choices;
+  });
+  const shared = scoring.mostSharedAnswer(perRoundChoices);
+  const nameOf = (tok) => {
+    const p = session.players.get(tok);
+    return p ? p.name : null;
+  };
+  const mostShared = shared
+    ? {
+        questionIndex: shared.questionIndex,
+        questionText: session.questions[shared.questionIndex].text,
+        optionText: session.questions[shared.questionIndex].options[shared.option],
+        count: shared.tokens.length,
+        playerNames: shared.tokens.map(nameOf).filter(Boolean),
+      }
+    : null;
+
   return {
     code: session.code,
     groups: session.groups.map((g) => ({ id: g.id, name: g.name, color: g.color })),
@@ -496,6 +572,7 @@ function buildResults() {
     winnerNames: session.groups
       .filter((g) => winners.includes(g.id))
       .map((g) => g.name),
+    mostShared,
     alignment: stats.perQuestion,
     mostAligned:
       stats.mostAligned !== null
@@ -508,13 +585,42 @@ function buildResults() {
   };
 }
 
+// Per-player "who aligned with you most" — personal, sent to each phone only.
+function buildPersonalResults() {
+  const players = activePlayers().map((p) => ({ token: p.token, groupId: p.groupId }));
+  const rounds = session.questions.map((q, r) => session.answers[r] || new Map());
+  const matches = scoring.closestMatches(rounds, players);
+  const nameOf = (tok) => {
+    const p = session.players.get(tok);
+    return p ? p.name : null;
+  };
+  const out = {};
+  for (const p of players) {
+    const m = matches[p.token] || { overall: null, inGroup: null };
+    const shape = (x) =>
+      x ? { name: nameOf(x.token), same: x.same, comparable: x.comparable } : null;
+    out[p.token] = {
+      totalQuestions: session.questions.length,
+      overall: shape(m.overall),
+      inGroup: shape(m.inGroup),
+    };
+  }
+  return out;
+}
+
 function endGame() {
   clearTimers();
   session.status = 'ended';
   session.roundOpen = false;
+  session.interlude = false;
   session.results = buildResults();
+  session.personalResults = buildPersonalResults();
   snapshot();
   io.to(ROOM_ALL).emit('game:over', session.results);
+  for (const p of activePlayers()) {
+    const sk = socketsForPlayer(p);
+    if (sk) sk.emit('player:results', session.personalResults[p.token]);
+  }
   emitLobby();
 }
 
@@ -617,6 +723,8 @@ io.on('connection', (socket) => {
       socket.emit('lobby:update', lobbyPayload());
       if (session.status === 'ended' && session.results) {
         socket.emit('game:over', session.results);
+      } else if (session.interlude) {
+        socket.emit('report:mid', midReportPayload());
       } else if (session.roundOpen) {
         const q = currentQuestion();
         socket.emit('question:start', {
@@ -660,6 +768,18 @@ io.on('connection', (socket) => {
       group: null,
       question: null,
     });
+  }
+
+  // a known player reconnecting after the game ended (or mid-interlude) gets
+  // the results / leaderboard so a reload doesn't land on a blank screen
+  if (socket.data.token && session) {
+    if (session.status === 'ended' && session.results) {
+      socket.emit('game:over', session.results);
+      const pr = session.personalResults && session.personalResults[socket.data.token];
+      if (pr) socket.emit('player:results', pr);
+    } else if (session.interlude) {
+      socket.emit('report:mid', midReportPayload());
+    }
   }
 
   socket.on('player:join', (data, ack) => {
@@ -859,6 +979,17 @@ function registerAdminHandlers(socket) {
     if (!session) return ack({ error: 'No session.' });
     if (session.roundOpen) closeQuestion('manual');
     else nextQuestion();
+    ack({ ok: true });
+  }));
+
+  // show the shared leaderboard interlude on demand (between rounds)
+  socket.on('admin:showLeaderboard', guard((data, ack) => {
+    if (!session) return ack({ error: 'No session.' });
+    if (session.status === 'lobby' || session.status === 'ended')
+      return ack({ error: 'Only available during a game.' });
+    if (session.roundOpen)
+      return ack({ error: 'Wait for the current question to finish.' });
+    showLeaderboardInterlude();
     ack({ ok: true });
   }));
 

@@ -77,12 +77,40 @@
       <div id="answeredBadge" class="answered-badge hidden">✓ Answer received</div>
     </section>
 
-    <!-- Game over -->
+    <!-- Mid-game halftime leaderboard -->
+    <section id="midView" class="screen hidden">
+      <div class="results-wrap">
+        <h2 id="midTitle" class="center">Halftime</h2>
+        <p id="midSub" class="muted center"></p>
+        <div id="midBoard" class="leaderboard"></div>
+        <p class="muted center small">Waiting for the host to continue…</p>
+      </div>
+    </section>
+
+    <!-- Game over / results -->
     <section id="overView" class="screen hidden">
-      <div class="card center">
-        <h1>🎉</h1>
-        <h2>That's a wrap!</h2>
-        <p class="muted">Look up at the big screen for the results.</p>
+      <div class="results-wrap">
+        <div class="winner-banner card center">
+          <div id="winnerCrown" class="crown">👑</div>
+          <div id="winnerLabel" class="muted">Winner</div>
+          <h2 id="winnerName" class="winner-name">—</h2>
+          <div id="winnerScore" class="muted"></div>
+        </div>
+
+        <h3 class="section-h">Final standings</h3>
+        <div id="resultsBoard" class="leaderboard"></div>
+
+        <div id="sharedCard" class="card result-card hidden">
+          <div class="result-h">🎯 Biggest agreement</div>
+          <div id="sharedText" class="result-v"></div>
+          <div id="sharedWho" class="muted small"></div>
+        </div>
+
+        <div id="matchesCard" class="card result-card hidden">
+          <div class="result-h">🤝 Who you aligned with most</div>
+          <div id="matchGroup" class="match-row"></div>
+          <div id="matchOverall" class="match-row"></div>
+        </div>
       </div>
     </section>
   </div>
